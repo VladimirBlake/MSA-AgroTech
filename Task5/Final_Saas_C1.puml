@@ -1,0 +1,30 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Контекстная диаграмма аграрного MVP
+
+Person(farmOperator, "Оператор фермы", "Управление и координация процессов")
+Person(zootechnician, "Зоотехник", "Уход за животными")
+
+System_Ext(clientSystem, "Система клиента платформы")
+System(apiIntegration, "API Gateway", "Система API интеграции взаимодействий с платформой")
+System(analyticsModule, "Аналитический модуль")
+System(notificationSystem, "Система управления оповещаниями")
+System(subscriptionSystem, "Система управления подписками")
+System(paymentSystem, "Система управления платежами")
+System(usersSystem, "Система управления аккаунтами пользователей")
+
+Rel(clientSystem, apiIntegration, "Данные с фермы клиента")
+Rel(apiIntegration, analyticsModule, "Данные для аналитики")
+Rel(analyticsModule, notificationSystem, "Оповещания на основе аналитики")
+Rel(subscriptionSystem, paymentSystem, "Собирает данные для подписок")
+Rel(subscriptionSystem, analyticsModule, "Данные подписок")
+Rel(paymentSystem, analyticsModule, "Данные платежей")
+Rel(subscriptionSystem, usersSystem, "Использует")
+Rel(notificationSystem, usersSystem, "Использует")
+
+Rel(farmOperator, clientSystem, "Контролирует работу системы")
+Rel(zootechnician, subscriptionSystem, "Проверяет уведомления")
+
+@enduml

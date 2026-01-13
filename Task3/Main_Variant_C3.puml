@@ -1,0 +1,33 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Диаграмма компонентов MSA-AgroTech
+
+Container(videoSurveillanceSystem, "Система видеонаблюдения", "C++", "Управление камерами")
+ContainerQueue(localQueue, "Брокер сообщений", "ActiveMQ", "Локальный брокер сообщений")
+ContainerDb(s3Storage, "Data Lake", "MinIO", "Сырые (неструктурированные) данные")
+
+Container_Boundary(videoAnalyticsBoundary, "Система первичного анализа видео") {
+    Component(receiveController, "Receive Controller", "Flask MVC Controller", "Получение видеопотока данных с камер фермы, декодирование")
+    Component(cameraProcessController, "Camera Process", "Python Class", "Обработка видеопотока конкретных камер")
+    Component(preProcessingController, "Video Pre-Processing", "Python Class", "Снижение частоты кадров, обрезка, коррекция цвета")
+    Component(analyticsController, "Video Analytics", "Python Class", "Распознание объектов, классификация данных о поведении/виде животных")
+    Component(postProcessing, "Post Processing", "Python Class", "Дополнительная проверка, выбор ключевых кадров")
+    Component(videoCompressionController, "Video Compression Controller", "Python Class", "Сжатие кадров")
+    Component(uploadController, "Data Upload", "Python Class", "Отправка подготовленных кадров и метаданных")
+}
+
+Rel(videoSurveillanceSystem, receiveController, "Поток видео в реальном времени")
+Rel(uploadController, localQueue, "Результаты анализа")
+Rel(uploadController, s3Storage, "Видеоматериал с камеры")
+Rel(receiveController, cameraProcessController, "Декодированный видеопоток")
+Rel(cameraProcessController, preProcessingController, "Фрагмент видеопотока")
+Rel(preProcessingController, analyticsController, "Обработанный видеофрагмент для аналитики")
+Rel(analyticsController, postProcessing, "Результаты аналитики, видеопоток")
+Rel(postProcessing, cameraProcessController, "Верифицированные результаты аналитики")
+Rel(postProcessing, videoCompressionController, "Отобранные кадры")
+Rel(videoCompressionController, cameraProcessController, "Сжатые кадры")
+Rel(cameraProcessController, uploadController, "Отобранные кадры и метаданные")
+
+@enduml

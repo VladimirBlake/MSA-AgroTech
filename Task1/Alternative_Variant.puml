@@ -1,0 +1,44 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Контекстная диаграмма MSA-AgroTech
+
+top to bottom direction
+Person(farmOperator, "Оператор фермы", "Управление и координация процессов")
+Person(zootechnician, "Зоотехник", "Уход за животными")
+
+Boundary(localFarmInfrastructure, "Уровень конкретной фермы") {
+    System(sensorsSystem, "Система управления датчиками", "Сбор ключевых метрик")
+    System(videoSurveillanceSystem, "Система видеонаблюдения", "Управление камерами")
+    System(notificationService, "Система оповещения сотрудников", "Оповещение о нештатных сиутациях")
+    System(animalMonitoringService, "Система мониторинга скота", "Агрегация и первичный анализ")
+}
+
+SystemQueue(kafkaService, "Kafka брокер сообщений", "Шина данных")
+SystemDb(s3Storage, "Data Lake", "Сырые (неструктурированные) данные")
+SystemDb(dataWarehouse, "Data Warehouse", "Структурированные данные")
+System(analyticsModule, "Аналитический модуль", "Анализ показателей и видеорядов")
+SystemDb(oneCAgro, "ERP система (1С:Агро)", "Финансы, склад, кадры")
+System(biSystem, "BI-система", "Отчеты и визуализация")
+
+
+Rel(farmOperator, sensorsSystem, "Контролирует работу")
+Rel(farmOperator, videoSurveillanceSystem, "Контролирует работу")
+Rel(zootechnician, notificationService, "Проверяет уведомления")
+
+Rel(sensorsSystem, animalMonitoringService, "Данные с датчиков")
+Rel(videoSurveillanceSystem, animalMonitoringService, "Потоки видео в реальном времени")
+Rel(animalMonitoringService, notificationService, "Отклонения в метриках")
+Rel(animalMonitoringService, notificationService, "Отклонения в поведении/виде животных")
+Rel(animalMonitoringService, kafkaService, "Значения датчиков и логи")
+Rel(animalMonitoringService, s3Storage, "Видеоматериал с камер")
+Rel(kafkaService, dataWarehouse, "Трансформированные данные")
+Rel(kafkaService, s3Storage, "Сырые данные, логи")
+Rel(dataWarehouse, analyticsModule, "Доступ к структурированным данным")
+Rel(s3Storage, analyticsModule, "Доступ к сырым данным")
+Rel(dataWarehouse, oneCAgro, "Бизнес-данные")
+Rel(analyticsModule, biSystem, "Передает отчеты")
+
+
+@enduml 

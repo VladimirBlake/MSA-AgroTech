@@ -1,0 +1,62 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Диаграмма контейнеров SaaS с изоляцией на уровне разных БД
+
+top to bottom direction
+Person(farmOperator, "Оператор фермы", "Управление и координация процессов")
+Person(zootechnician, "Зоотехник", "Уход за животными")
+
+System_Ext(clientSystem, "Система клиента платформы")
+
+System_Boundary(notificationBoundary, "Система оповещения сотрудников")  {
+    Container(notificationService, "Система отправки уведомлений", "C#", "Оповещение о нештатных сиутациях")
+    Container(usersService, "Система управления пользователями", "C#", "Аутентификация, данные пользователей")
+}
+
+Container(tenantResolver, "Tenant Resolver", "C#", "Определяет тенант перед отправкой событий в Kafka")
+ContainerQueue(kafkaService, "Брокер сообщений", "Kafka", "Шина данных")
+ContainerDb(s3Storage, "Data Lake", "MinIO", "S3 хранилище. Отдельный бакет на каждого клиента")
+ContainerDb(cloudDb, "Базы данных", "PostgreSQL", "Выделенная база данных под каждого клиента")
+System_Boundary(analyticsBoundary, "Аналитический модуль") {
+    Container(videoCloudAnalysis, "Анализ видеопотоков", "Python", "Анализ видеопотоков")
+    Container(dataCloudAnalysis, "Анализ метрик", "Python", "Статистический анализ и прогнозирование")
+    Container(numberControlSystem, "Система мониторинга поголовья", "Python", "Учет и отслеживание скота")
+}
+Container(apiGateway, "API Gateway", "C#", "Точка входа для запросов от разных клиентов")
+Boundary(paymentContext, "Контекст управления платежами") {
+    Container(transactionSystem, "Система управления транзакциями", "Java", "Создание и учет платежных операций")
+    Container_Ext(acquiringSystemExt, "Система эквайринга", "YooKassa", "Прием и обработка платежей")
+}
+Container(subscriptionsSystem, "Сервис управления подписками", "Java")
+
+
+
+Rel(farmOperator, clientSystem, "Контролирует работу системы")
+Rel(zootechnician, notificationService, "Проверяет уведомления")
+
+Rel(dataCloudAnalysis, tenantResolver, "События")
+Rel(clientSystem, apiGateway, "Данные с фермы клиента")
+Rel(cloudDb, usersService, "Данные пользователей")
+Rel(acquiringSystemExt, transactionSystem, "Оповещает о платежах", "HTTP Webhook")
+Rel(usersService, subscriptionsSystem, "Управляет даннами пользователей")
+Rel(subscriptionsSystem, transactionSystem, "Управляет подписками пользователя и тарифами")
+Rel(transactionSystem, cloudDb, "Транзакции пользователей")
+Rel(tenantResolver, kafkaService, "События, обогащенные ID тенанта")
+Rel(notificationService, usersService, "Использует", "HTTP")
+Rel(apiGateway, s3Storage, "Кадры с камер наблюдения", "HTTP")
+Rel(kafkaService, notificationService, "Отклонения в метриках", "OpenWire")
+Rel(kafkaService, notificationService, "Отклонения в поведении/виде животных", "OpenWire")
+Rel(apiGateway, kafkaService, "Значения датчиков и логи", "Kafka Protocol")
+Rel(kafkaService, cloudDb, "Данные")
+Rel(kafkaService, s3Storage, "Сырые данные, логи", "Kafka Protocol")
+Rel(kafkaService, apiGateway, "Оповещения от облачной аналитики", "Kafka Protocol")
+Rel(s3Storage, videoCloudAnalysis, "Доступ к медиафайлам")
+Rel(cloudDb, dataCloudAnalysis, "Значения метрик", "SQL")
+Rel(cloudDb, numberControlSystem, "Значения метрик", "SQL")
+Rel(numberControlSystem, tenantResolver, "Отклонения в поголовье скота", "Kafka Protocol")
+Rel(videoCloudAnalysis, tenantResolver, "Отклонения в виде/поведении животных", "Kafka Protocol")
+
+
+@enduml 

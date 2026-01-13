@@ -1,0 +1,66 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Диаграмма кода MSA-AgroTech
+
+package "Camera Process" {
+    class CameraProcessPipeline {
+        +List<PipelineFlow> pipelineFlows
+        +String pipelineStatus
+        +pausePipeline()
+        +resumePipeline()
+        +addFlow()
+    }
+
+    class ProcessPipelineException {
+        +String message
+        +Map<String, String> metadata
+    }
+
+    class RawVideoReceiving {
+        +receiveVideo()
+        +sendToPipeline()
+    }
+
+    class VideoData {
+        +String cameraName
+        +DateTime timeStamp
+        +Byte[] rawData
+    }
+
+    class PipelineFlow {
+        +int flowId
+        +FlowEvent currentEvent
+        +nextEvent()
+    }
+
+    class Event {
+        +String eventId
+        +String type
+        +DateTime timeStamp
+        +Map<String, String> metadata
+        +processEvent()
+    }
+
+    class PreprocessEvent {
+        +reduceFPS()
+        +cropVideo()
+        +correctColors()
+    }
+
+    class CompressionEvent {
+        +compressVideo()
+    }
+}
+
+RawVideoReceiving --> CameraProcessPipeline : обращается к
+CameraProcessPipeline --> PipelineFlow : включает
+PipelineFlow --> Event : включает
+RawVideoReceiving --> VideoData : использует
+Event --> VideoData : использует
+CameraProcessPipeline --> ProcessPipelineException : выбрасывает исключение
+Event <|--  PreprocessEvent
+Event <|--  CompressionEvent
+
+@enduml
