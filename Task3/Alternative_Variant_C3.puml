@@ -1,0 +1,26 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Диаграмма компонентов MSA-AgroTech
+
+Container(videoSurveillanceSystem, "Система видеонаблюдения", "C++", "Управление камерами")
+ContainerDb(s3Storage, "Data Lake", "MinIO", "Сырые (неструктурированные) данные")
+
+Container_Boundary(videoAnalyticsBoundary, "Система оптимизации видеофайлов") {
+    Component(receiveController, "Receive Controller", "Flask MVC Controller", "Получение видеопотока данных с камер фермы, декодирование")
+    Component(cameraProcessController, "Camera Process", "Python Class", "Обработка видеопотока конкретных камер")
+    Component(preProcessingController, "Video Pre-Processing", "Python Class", "Снижение частоты кадров, обрезка, коррекция цвета")
+    Component(videoCompressionController, "Video Compression Controller", "Python Class", "Сжатие кадров")
+    Component(uploadController, "Data Upload", "Python Class", "Отправка подготовленных кадров и метаданных")
+}
+
+Rel(videoSurveillanceSystem, receiveController, "Поток видео в реальном времени")
+Rel(uploadController, s3Storage, "Видеоматериал с камеры")
+Rel(preProcessingController, videoCompressionController, "Обработанный видеопоток")
+Rel(receiveController, cameraProcessController, "Декодированный видеопоток")
+Rel(cameraProcessController, preProcessingController, "Фрагмент видеопотока")
+Rel(videoCompressionController, cameraProcessController, "Сжатые кадры")
+Rel(cameraProcessController, uploadController, "Отобранные кадры")
+
+@enduml

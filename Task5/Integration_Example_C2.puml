@@ -1,0 +1,95 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Диаграмма контейнеров SaaS с изоляцией на уровне разных БД
+
+top to bottom direction
+Person(farmOperator, "Оператор фермы", "Управление и координация процессов")
+Person(zootechnician, "Зоотехник", "Уход за животными")
+Person(farmManager, "Директор хозяйства", "Управление через веб-портал")
+
+Boundary(clientSystemBoundary, "Система клиента") {
+    System_Boundary(sensorsBoundary, "Система управления датчиками") {
+        Container(autoFeedingSystem, "Система автоматического кормления", "C++", "Управление кормушками и поилками")
+        Container(animalSensors, "Датчики на животных", "RFID + Python", "Отслеживание скота")
+        Boundary(filteringContext, "Фильтрация воды", "context") {
+            Container(filterSensors, "Датчики фильтрации воды", "Python", "Состояние фильтров")
+            Container(waterSensors, "Датчики качества воды", "Python", "Качество воды")
+        }
+    }
+    System_Boundary(animalMonitoringBoundary, "Система мониторинга скота") {
+        Container(iotGateway, "IoT шлюз", "Node-RED", "Сбор данных с датчиков")
+        ContainerQueue(localQueue, "Брокер сообщений", "ActiveMQ", "Локальный брокер сообщений")
+        Container(videoProcessing, "Система оптимизации видеофайлов", "Python", "Разбиение на кадры и сжатие видео")
+    }
+    Container(videoSurveillanceSystem, "Система видеонаблюдения", "C++", "Управление камерами")
+    ContainerDb(oneCAgro, "ERP система (1С:Агро)", "1C", "Финансы, склад, кадры")
+}
+
+System_Boundary(notificationBoundary, "Система оповещения сотрудников")  {
+    Container(notificationService, "Система отправки уведомлений", "C#", "Оповещение о нештатных сиутациях")
+    Container(usersService, "Система управления пользователями", "C#", "Аутентификация, данные пользователей")
+}
+
+Container(tenantResolver, "Tenant Resolver", "C#", "Определяет тенант перед отправкой событий в Kafka")
+ContainerQueue(kafkaService, "Брокер сообщений", "Kafka", "Шина данных")
+ContainerDb(s3Storage, "Data Lake", "MinIO", "S3 хранилище. Отдельный бакет на каждого клиента")
+ContainerDb(cloudDb, "Базы данных", "PostgreSQL", "Выделенная база данных под каждого клиента")
+System_Boundary(analyticsBoundary, "Аналитический модуль") {
+    Container(videoCloudAnalysis, "Анализ видеопотоков", "Python", "Анализ видеопотоков")
+    Container(dataCloudAnalysis, "Анализ метрик", "Python", "Статистический анализ и прогнозирование")
+    Container(numberControlSystem, "Система мониторинга поголовья", "Python", "Учет и отслеживание скота")
+}
+Container(apiGateway, "API Gateway", "C#", "Точка входа для запросов от разных клиентов")
+Boundary(paymentContext, "Контекст управления платежами") {
+    Container(transactionSystem, "Система управления транзакциями", "Java", "Создание и учет платежных операций")
+    Container_Ext(acquiringSystemExt, "Система эквайринга", "YooKassa", "Прием и обработка платежей")
+}
+Container(subscriptionsSystem, "Сервис управления подписками", "Java")
+Container(webPortal, "Веб-портал", "React", "Управление хозяйством")
+
+
+
+Rel(farmOperator, autoFeedingSystem, "Контролирует работу")
+Rel(farmOperator, videoSurveillanceSystem, "Контролирует работу")
+Rel(farmOperator, animalSensors, "Контролирует работу")
+Rel(farmOperator, filterSensors, "Контролирует работу")
+Rel(farmOperator, waterSensors, "Контролирует работу")
+Rel(zootechnician, notificationService, "Проверяет уведомления")
+Rel(farmManager, webPortal, "Использует")
+
+Rel(dataCloudAnalysis, tenantResolver, "События")
+Rel(webPortal, cloudDb, "Использует данные")
+Rel(apiGateway, oneCAgro, "Данные аналитики")
+Rel(cloudDb, usersService, "Данные пользователей")
+Rel(acquiringSystemExt, transactionSystem, "Оповещает о платежах", "HTTP Webhook")
+Rel(usersService, subscriptionsSystem, "Управляет даннами пользователей")
+Rel(subscriptionsSystem, transactionSystem, "Управляет подписками пользователя и тарифами")
+Rel(transactionSystem, cloudDb, "Транзакции пользователей")
+Rel(tenantResolver, kafkaService, "События, обогащенные ID тенанта")
+Rel(iotGateway, localQueue, "Данные с датчиков", "OpenWire")
+Rel(notificationService, usersService, "Использует", "HTTP")
+Rel(autoFeedingSystem, iotGateway, "Передает данные", "LoRaWAN")
+Rel(animalSensors, iotGateway, "Передает данные", "4G/Ethernet")
+Rel(filterSensors, iotGateway, "Передает данные", "LoRaWAN")
+Rel(waterSensors, iotGateway, "Передает данные", "LoRaWAN")
+Rel(videoSurveillanceSystem, videoProcessing, "Потоки видео в реальном времени", "RTC")
+Rel(videoProcessing, apiGateway, "Кадры с камер наблюдения", "HTTP")
+Rel(apiGateway, s3Storage, "Кадры с камер наблюдения", "HTTP")
+Rel(kafkaService, notificationService, "Отклонения в метриках", "OpenWire")
+Rel(kafkaService, notificationService, "Отклонения в поведении/виде животных", "OpenWire")
+Rel(localQueue, apiGateway, "Значения датчиков и логи", "HTTP")
+Rel(apiGateway, kafkaService, "Значения датчиков и логи", "Kafka Protocol")
+Rel(kafkaService, cloudDb, "Данные")
+Rel(kafkaService, s3Storage, "Сырые данные, логи", "Kafka Protocol")
+Rel(kafkaService, apiGateway, "Оповещения от облачной аналитики", "Kafka Protocol")
+Rel(apiGateway, localQueue, "Оповещения от облачной аналитики", "OpenWire")
+Rel(s3Storage, videoCloudAnalysis, "Доступ к медиафайлам")
+Rel(cloudDb, dataCloudAnalysis, "Значения метрик", "SQL")
+Rel(cloudDb, numberControlSystem, "Значения метрик", "SQL")
+Rel(numberControlSystem, tenantResolver, "Отклонения в поголовье скота", "Kafka Protocol")
+Rel(videoCloudAnalysis, tenantResolver, "Отклонения в виде/поведении животных", "Kafka Protocol")
+
+
+@enduml 

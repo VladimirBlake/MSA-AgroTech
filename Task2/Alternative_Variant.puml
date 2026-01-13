@@ -1,0 +1,77 @@
+@startuml
+!include ../C4_Context.puml
+!include ../C4_Container.puml
+!include ../C4_Component.puml
+title Диаграмма контейнеров MSA-AgroTech
+
+top to bottom direction
+Person(farmOperator, "Оператор фермы", "Управление и координация процессов")
+Person(zootechnician, "Зоотехник", "Уход за животными")
+
+Boundary(localFarmInfrastructure, "Уровень конкретной фермы") {
+    System_Boundary(sensorsBoundary, "Система управления датчиками") {
+        Container(autoFeedingSystem, "Система автоматического кормления", "C++", "Управление кормушками и поилками")
+        Container(animalSensors, "Датчики на животных", "RFID + Python", "Отслеживание скота")
+        Boundary(filteringContext, "Фильтрация воды", "context") {
+            Container(filterSensors, "Датчики фильтрации воды", "Python", "Состояние фильтров")
+            Container(waterSensors, "Датчики качества воды", "Python", "Качество воды")
+        }
+    }
+    System_Boundary(animalMonitoringBoundary, "Система мониторинга скота") {
+        Container(iotGateway, "IoT шлюз", "Node-RED", "Сбор данных с датчиков")
+        Container(firstMetricsAnalysisSystem, "Система базового анализа метрик", "Python", "Первичный анализ метрик на отклонения")
+        ContainerQueue(localQueue, "Брокер сообщений", "ActiveMQ", "Локальный брокер сообщений")
+        Container(videoProcessing, "Система оптимизации видеофайлов", "Python", "Разбиение на кадры и сжатие видео")
+    }
+    Container(videoSurveillanceSystem, "Система видеонаблюдения", "C++", "Управление камерами")
+    System_Boundary(notificationBoundary, "Система оповещения сотрудников")  {
+        Container(notificationService, "Система отправки уведомлений", "C#", "Оповещение о нештатных сиутациях")
+        Container(usersService, "Система управления пользователями", "C#", "Аутентификация, данные пользователей")
+    }
+}
+
+ContainerQueue(kafkaService, "Брокер сообщений", "Kafka", "Шина данных")
+ContainerDb(s3Storage, "Data Lake", "MinIO", "Сырые (неструктурированные) данные")
+ContainerDb(dataWarehouse, "Data Warehouse", "ClickHouse", "Структурированные данные")
+System_Boundary(analyticsBoundary, "Аналитический модуль") {
+    Container(videoCloudAnalysis, "Анализ видеопотоков", "Python", "Анализ видеопотоков")
+    Container(dataCloudAnalysis, "Анализ метрик", "Python", "Статистический анализ и прогнозирование")
+    Container(numberControlSystem, "Система мониторинга поголовья", "Python", "Учет и отслеживание скота")
+}
+ContainerDb(oneCAgro, "ERP система (1С:Агро)", "1C", "Финансы, склад, кадры")
+Container(biSystem, "BI-система", "Power BI", "Отчеты и визуализация")
+
+
+Rel(farmOperator, autoFeedingSystem, "Контролирует работу")
+Rel(farmOperator, videoSurveillanceSystem, "Контролирует работу")
+Rel(farmOperator, animalSensors, "Контролирует работу")
+Rel(farmOperator, filterSensors, "Контролирует работу")
+Rel(farmOperator, waterSensors, "Контролирует работу")
+Rel(zootechnician, notificationService, "Проверяет уведомления")
+
+Rel(iotGateway, localQueue, "Данные с датчиков", "OpenWire")
+Rel(notificationService, usersService, "Использует", "HTTP")
+Rel(localQueue, firstMetricsAnalysisSystem, "Данные с датчиков", "OpenWire")
+Rel(autoFeedingSystem, iotGateway, "Передает данные", "LoRaWAN")
+Rel(animalSensors, iotGateway, "Передает данные", "4G/Ethernet")
+Rel(filterSensors, iotGateway, "Передает данные", "LoRaWAN")
+Rel(waterSensors, iotGateway, "Передает данные", "LoRaWAN")
+Rel(videoSurveillanceSystem, videoProcessing, "Потоки видео в реальном времени", "RTC")
+Rel(videoProcessing, s3Storage, "Кадры с камер наблюдения", "HTTP")
+Rel(localQueue, notificationService, "Отклонения в метриках", "OpenWire")
+Rel(localQueue, notificationService, "Отклонения в поведении/виде животных", "OpenWire")
+Rel(localQueue, kafkaService, "Значения датчиков и логи", "Kafka Protocol")
+Rel(kafkaService, dataWarehouse, "Трансформированные данные")
+Rel(kafkaService, s3Storage, "Сырые данные, логи", "Kafka Protocol")
+Rel(kafkaService, localQueue, "Оповещения от облачной аналитики", "Kafka Protocol")
+Rel(s3Storage, videoCloudAnalysis, "Доступ к медиафайлам")
+Rel(dataWarehouse, dataCloudAnalysis, "Значения метрик", "SQL")
+Rel(dataWarehouse, numberControlSystem, "Значения метрик", "SQL")
+Rel(numberControlSystem, kafkaService, "Отклонения в поголовье скота", "Kafka Protocol")
+Rel(videoCloudAnalysis, kafkaService, "Отклонения в виде/поведении животных", "Kafka Protocol")
+Rel(dataWarehouse, oneCAgro, "Бизнес-данные", "ETL")
+Rel(videoCloudAnalysis, biSystem, "Передает отчеты", "ODBC")
+Rel(dataCloudAnalysis, biSystem, "Передает отчеты", "ODBC")
+
+
+@enduml 
